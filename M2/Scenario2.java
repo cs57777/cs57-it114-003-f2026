@@ -24,6 +24,11 @@ public class Scenario2 extends BaseClass {
         // Step 3: Add code to solve the problem (add/commit as needed)
         double total = 0;
         // Start Solution Edits
+
+        // Chehek Sharad M2 Homework edits 10/05/26
+        // For challenge 1, loop through the passed in array and have each iteration add the current value to an existing double variable, total
+        // For challenge 2, put the contents of total into a new Object called modifiedTotal where we use String properties to force it to show exactly 2 digits after the decimal
+
         // Solve Challenge 1 here
        
       
@@ -35,7 +40,7 @@ public class Scenario2 extends BaseClass {
     }
 
     public static void main(String[] args) {
-        final String ucid = "mt85"; // <-- change to your UCID
+        final String ucid = "cs57"; // <-- change to your UCID
         // no edits below this line
         printHeader(ucid, 2);
         sumValues(array1, 1);

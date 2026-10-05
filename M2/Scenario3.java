@@ -21,14 +21,17 @@ public class Scenario3 extends BaseClass {
         // Step 3: Add code to solve the problem (add/commit as needed)
         Object[] output = new Object[arr.length];
         // Start Solution Edits
-        
+
+        // Chehek Sharad M2 Homework edits 10/05/26
+        // For challenge 1, loop through each value in the array and have if conditions for different data types. In each if, change its value to positive.
+        // For challenge 2, save each positive value in the output array as it loops through it to preserve position.
 
         // End Solution Edits
         printOutputWithType(output, true);
     }
 
     public static void main(String[] args) {
-        final String ucid = "mt85"; // <-- change to your UCID
+        final String ucid = "cs57"; // <-- change to your UCID
         // no edits below this line
         printHeader(ucid, 3);
         bePositive(array1, 1);

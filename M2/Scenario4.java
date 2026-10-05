@@ -35,6 +35,12 @@ public class Scenario4 extends BaseClass {
         for(int i = 0; i <arr.length; i++){
             // Start Solution Edits
             
+            // Chehek Sharad M2 Homework edits 10/05/26
+            // For challenge 1, create a loop to go through each value in the array. Then, create a loop to go through every character in the value.
+            // Check if each character is alphanumeric or a space; if so, leave it, if not, delete it from the string.
+            // For challenge 2, capitalize the first letter of each value. Check again if the characters in the value are a space. If so, capitalize its index+1 in the string.
+            // For challenge 3, check again if the character is a space. If so, make sure there is a nonspace character before AND after it.
+
             // End Solution Edits
             System.out.println(String.format("Index[%d] \"%s\" | Middle: \"%s\"",i, placeholderForModifiedPhrase, placeholderForMiddleCharacters));
         }

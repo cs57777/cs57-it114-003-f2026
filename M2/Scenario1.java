@@ -18,14 +18,17 @@ public class Scenario1 extends BaseClass {
         // Step 2: Add/commit your outline of comments (required for full credit)
         // Step 3: Add code to solve the problem (add/commit as needed)
         // Start Solution Edits
-       
-
+        
+        // Chehek Sharad M2 Homework edits 10/05/26
+        // In order to print out only odd values from an array, use a loop that checks every value in the array
+        // If the value is odd, print it using print, not println, with a comma and a space following it to allow for the next value
+        
         // End Solution Edits
         System.out.println("");
         System.out.println("______________________________________");
     }
     public static void main(String[] args) {
-        final String ucid = "mt85"; // <-- change to your UCID
+        final String ucid = "cs57"; // <-- change to your UCID
         // no edits below this line
         printHeader(ucid, 1);
         printOdds(array1,1);
