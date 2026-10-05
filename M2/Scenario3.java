@@ -25,6 +25,28 @@ public class Scenario3 extends BaseClass {
         // Chehek Sharad M2 Homework edits 10/05/26
         // For challenge 1, loop through each value in the array and have if conditions for different data types. In each if, change its value to positive.
         // For challenge 2, save each positive value in the output array as it loops through it to preserve position.
+        /// When coding, I realized I have to check all arrays for different variable types so I had it loop and check each value in each array
+
+        for (int i=0; i<arr.length; i++) {
+            if (arr[i] instanceof Integer) {
+                output[i] = Math.abs((Integer) arr[i]);
+            }
+            else if (arr[i] instanceof Double) {
+                output[i] = Math.abs((Double) arr[i]);
+            }
+            else if (arr[i] instanceof Float) {
+                output[i] = Math.abs((Float) arr[i]);
+            }
+            else if (arr[i] instanceof String) {
+                String contents = (String) arr[i];
+                if (contents.startsWith("-")) {
+                    contents = contents.substring(1);
+                }
+                output[i] = contents;
+            }
+
+        }
+
 
         // End Solution Edits
         printOutputWithType(output, true);

@@ -18,11 +18,25 @@ public class Scenario1 extends BaseClass {
         // Step 2: Add/commit your outline of comments (required for full credit)
         // Step 3: Add code to solve the problem (add/commit as needed)
         // Start Solution Edits
-        
+
         // Chehek Sharad M2 Homework edits 10/05/26
         // In order to print out only odd values from an array, use a loop that checks every value in the array
         // If the value is odd, print it using print, not println, with a comma and a space following it to allow for the next value
         
+        boolean firstNum = true;
+        
+        for (int i=0; i<arr.length; i++) {
+            if (arr[i] % 2 !=0) {
+                if (!firstNum) {
+                    System.out.print(", ");
+                }
+                
+                System.out.print(arr[i]);
+                firstNum=false;
+            }
+        }
+
+
         // End Solution Edits
         System.out.println("");
         System.out.println("______________________________________");

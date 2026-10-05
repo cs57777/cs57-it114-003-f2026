@@ -30,10 +30,12 @@ public class Scenario2 extends BaseClass {
         // For challenge 2, put the contents of total into a new Object called modifiedTotal where we use String properties to force it to show exactly 2 digits after the decimal
 
         // Solve Challenge 1 here
-       
+       for (int i=0; i<arr.length;i++) {
+            total = total + arr[i];
+       }
       
         // Solve Challenge 2 here
-        Object modifiedTotal = "?";
+        Object modifiedTotal = String.format("%.2f",total);
         
         // End Solution Edits
         printScenario2Output(total, modifiedTotal);

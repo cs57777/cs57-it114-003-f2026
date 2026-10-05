@@ -41,6 +41,30 @@ public class Scenario4 extends BaseClass {
             // For challenge 2, capitalize the first letter of each value. Check again if the characters in the value are a space. If so, capitalize its index+1 in the string.
             // For challenge 3, check again if the character is a space. If so, make sure there is a nonspace character before AND after it.
 
+            String shortened = "";
+            for (int x =0; x<arr[i].length(); x++) {
+                char rn = arr[i].charAt(x);
+                if (Character.isAlphabetic(rn) || Character.isDigit(rn) || rn == ' ') {
+                    shortened = shortened + rn;
+                }
+            }
+            shortened = shortened.trim();
+            shortened = shortened.replaceAll(" +"," ");
+            // done removing characters 
+
+            String titleCase = "";
+            for (int x=0; x<shortened.length(); x++) {
+                char rn = shortened.charAt(x);
+                if (x==0 || shortened.charAt(x-1) == ' ') {
+                    titleCase = titleCase + Character.toUpperCase(rn);
+                }
+                else {
+                    titleCase = titleCase + Character.toLowerCase(rn);
+                }
+            }
+
+            placeholderForModifiedPhrase = titleCase;
+
             // End Solution Edits
             System.out.println(String.format("Index[%d] \"%s\" | Middle: \"%s\"",i, placeholderForModifiedPhrase, placeholderForMiddleCharacters));
         }
@@ -49,7 +73,7 @@ public class Scenario4 extends BaseClass {
     }
 
     public static void main(String[] args) {
-        final String ucid = "mt85"; // <-- change to your UCID
+        final String ucid = "cs57"; // <-- change to your UCID
         // No edits below this line
         printHeader(ucid, 4);
 
