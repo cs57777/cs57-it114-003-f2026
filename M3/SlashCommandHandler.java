@@ -35,13 +35,77 @@ public class SlashCommandHandler extends BaseClass {
         while (true) {
             System.out.print("Enter command: ");
             // get entered text
+            String input = scanner.nextLine().trim();
+            String[] parts = input.split("\\s+", 2);
+            String command = parts[0].toLowerCase();
+            String argument ;
+            if (parts.length > 1) { argument = parts[1]; }
+            else { argument = ""; }
 
-            // check if greet
+            // check if greet 
+            if (command.equals("/greet")) {
+                if (argument.isEmpty()) {
+                    System.out.println("Error. No name entered.");
+                }
+                else {
+                    System.out.println("Hello, "+ argument + "!");
+                }
+            }
+            else if (command.equals("/roll")) {
+                argument = argument.toLowerCase();
+                if (argument.matches("[0-9]+d[0-9]+")) {
+                    try {
+                        String[] dice = argument.split("d");
+                        int num = Integer.parseInt(dice[0]);
+                        int sides =  Integer.parseInt(dice[1]);
+                        long result = 0;
+
+                        if (num <=0 || sides <=0) {
+                            System.out.println("Error. Check dice values.");
+                        }
+                        else {
+                            for (int i=0; i<num; i++) {
+                                result += (int)(Math.random() * sides) + 1;
+                            }
+                            System.out.println("Rolled " + argument + " and got " + result + "!");
+                        }
+                    }
+                   catch (NumberFormatException e) {
+                    System.out.println("Error. Check numbers.");
+                   }
+                }
+                else {
+                    System.out.println("Error. Check dice format.");
+                }
+            }
+            else if (command.equals("/echo")) {
+                if (argument.isEmpty()) {
+                    System.out.println("Error. No message.");
+                }
+                else {
+                    System.out.println(argument);
+                }
+            }
+            else if (command.equals("/quit")) {
+                 if (argument.isEmpty()) {
+                    break;
+                }
+                else {
+                    System.out.println("Error. No arguments allowed.");
+                }
+            }
+            else {
+                System.out.println("Error. Command not recognized.");
+            }
+            
+
             //// process greet
 
             // check if roll
             //// process roll
             //// handle invalid formats
+
+
 
             // check if echo
             //// process echo
@@ -51,11 +115,7 @@ public class SlashCommandHandler extends BaseClass {
 
             // handle invalid commnads
 
-            // delete this condition/block, it's just here so the sample runs without edits
-            if (1 == 1) {
-                System.out.println("Breaking loop");
-                break;
-            }
+        
         }
 
         printFooter(ucid, 2);

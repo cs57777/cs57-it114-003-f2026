@@ -31,11 +31,38 @@ public class CommandLineCalculator extends BaseClass {
         try {
             System.out.println("Calculating result...");
             // extract the equation (format is <num1> <operator> <num2>)
+            String num1 = args[0];
+            String operator = args[1];
+            String num2 = args[2];
+    
+            double n1 = Double.parseDouble(num1);
+            double n2 = Double.parseDouble(num2);
+            int decimal1;
+            if (num1.contains(".")) {
+                decimal1 = num1.length() - num1.indexOf(".") - 1;
+            }
+            else { decimal1 = 0;}
+            
+            int decimal2;
+            if (num2.contains(".")) {
+                decimal2 = num2.length() - num2.indexOf(".") - 1;
+            }
+            else { decimal2 = 0;}
+            
+            int decimals = Math.max(decimal1, decimal2);
 
-            // check if operator is addition or subtraction
-
-            // check the type of each number and choose appropriate parsing
-
+            double answer;
+            if (operator.equals("+")) {
+                answer = n1 + n2;
+                }
+            else if (operator.equals("-")) {
+                answer = n1 - n2;
+            }
+            else {
+                throw new Exception(); //sends to catch
+            }
+            System.out.printf("%."+decimals+"f%n", answer);
+            
             // generate the equation result (Important: ensure decimals display as the
             // longest decimal passed)
             // i.e., 0.1 + 0.2 would show as one decimal place (0.3), 0.11 + 0.2 would shows
