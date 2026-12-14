@@ -12,12 +12,18 @@ Challenge 2: Simple Slash Command Handler
 - Print an error for unrecognized commands
 - Print errors for invalid command formats (when applicable)
 - Capture 3 variations of each command except "/quit"
+
+UCID: cs57 12/14/26
+Plan: Take input and read what command and directions were passed through. Use formatting (/) to identify commands from other user input text. 
+Create a large if, else if loop for commands. For greet, print inputted string. For roll, use a random number generator and use inputed numbers.
+For echo, print inputted string. For quit, break the loop.
+Identify and print errors for invalid commands and formatting.
 */
 
 import java.util.Scanner;
 
 public class SlashCommandHandler extends BaseClass {
-    private static String ucid = "mt85"; // <-- change to your UCID
+    private static String ucid = "cs57"; // <-- change to your UCID
 
     public static void main(String[] args) {
         printHeader(ucid, 2, "Objective: Implement a simple slash command parser.");

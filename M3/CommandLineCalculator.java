@@ -9,10 +9,15 @@ Challenge 1: Command-Line Calculator
 - Ensures correct decimal places in output based on input (e.g., 0.1 + 0.2 → 1 decimal place)
 - Display an error for invalid inputs or unsupported operators
 - Capture 5 variations of tests
+
+UCID: cs57 12/14/26
+Plan: Find the numbers and operator within an arugment. Decide how many decimal places the output will have 
+based on operator and numbers' decimals. Compute the intended calculation and format it as required. 
+Check for and display errors due to invalid inputs or operators.
 */
 
 public class CommandLineCalculator extends BaseClass {
-    private static String ucid = "mt85"; // <-- change to your ucid
+    private static String ucid = "cs57"; // <-- change to your ucid
 
     public static void main(String[] args) {
         printHeader(ucid, 1, "Objective: Implement a calculator using command-line arguments.");
