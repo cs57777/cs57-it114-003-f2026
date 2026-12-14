@@ -10,6 +10,9 @@ import M4.MCCS.Part1HW.Constants;
 import M4.MCCS.Part1HW.TextFX.Color;
 
 /** Owns one socket, its object streams, read loop, and resource cleanup. */
+/** PLAN UCID: cs57 12/14/26 */
+/** Receive the request from the connected client. Correctly identify the request and gather all needed arguments. Call the server method for the requested command.*/
+
 public class ServerThread extends Thread {
     private final Socket client;
     private final long clientId = threadId();

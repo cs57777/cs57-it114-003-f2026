@@ -7,8 +7,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.Random;
 
 /** Accepts connections and selects the recipients of each message. */
+/** PLAN UCID: cs57 12/14/26 */
+/** Perform the request. For flip, randomly select heads or tails and communicate the result with connected clients. For pm, find the recipient using their ID and send the message without boradcasting it to all clients. For shuffle, rearrange the text and communicate the results to all connected clients.*/
+
 public class Server {
 
     private final ConcurrentHashMap<Long, ServerThread> connectedClients = new ConcurrentHashMap<>();

@@ -11,15 +11,19 @@ import M4.MCCS.Part1HW.Constants;
 import M4.MCCS.Part1HW.TextFX.Color;
 
 /** Terminal input stays on the main thread; one background thread receives messages. */
+/** PLAN UCID: cs57 12/14/26 */
+/** Recognize /flip, /pm, and /shuffle as commands. For flip, send a coin flip request to the server. For pm, send the Id and message to the server, and for shuffle, send the text that will be shuffled to the server.*/
+
+
 public class Client {
 
     private volatile Socket server;
     private ObjectOutputStream out;
-    private boolean isRunning = true;
+    private boolean isRunning = true; 
 
     private enum Command {
         CONNECT("/connect"), DISCONNECT("/disconnect"), QUIT("/quit"),
-        USERS("/users"), REVERSE("/reverse");
+        USERS("/users"), REVERSE("/reverse"), FLIP("/flip"), PM("/pm"), SHUFFLE("/shuffle"); 
 
         private final String trigger;
 
