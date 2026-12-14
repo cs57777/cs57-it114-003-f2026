@@ -108,6 +108,60 @@ public class Server {
         broadcast(sender, new StringBuilder(text).reverse().toString());
     }
 
+    protected synchronized void handleFlip(ServerThread sender) {
+        Random random = new Random();
+        String result;
+
+        if (random.nextBoolean()) {
+            result = "Heads";
+        }
+        else {result = "Tails";}
+        
+        broadcast(sender, result);
+    }
+
+    protected synchronized void handlePM(ServerThread sender, String text) {
+        String[] parts = text.strip().split("\\s+", 2);
+        if (parts.length<2 || parts[1].isBlank()) {
+            sender.sendToClient("Use /pm <client ID> <message>");
+            return;
+        }
+        try {
+            long recipientID = Long.parseLong(parts[0]);
+            String message = parts[1];
+
+            ServerThread recipient = connectedClients.get(recipientID);
+            if (recipient == null) {
+                sender.sendToClient("User not found");
+                return;
+            }
+            String formatted = "[Private] " + sender.getDisplayName() + ": " + message;
+            if (!recipient.sendToClient(formatted)) {
+                handleDisconnect(recipient);
+                sender.sendToClient("Message unable to send");
+            }
+        }
+        catch (NumberFormatException e) {
+            sender.sendToClient("Invalid client ID");
+        }
+    }  
+    
+    protected synchronized void handleShuffle(ServerThread sender, String text) {
+        char[] characters = text.toCharArray();
+        Random random = new Random();
+        for (int i = characters.length - 1; i>0; i--) {
+            int j = random.nextInt(i+1);
+            char temporary = characters[i];
+            characters[i]=characters[j];
+            characters[j] = temporary;
+            
+        }
+        String shuffled = new String(characters);
+        broadcast(sender, shuffled);
+
+    }
+    
+    
     /** Label a message and send it to every ready handler. */
     private void broadcast(ServerThread sender, String message) {
         String label = sender == null ? "Server" : sender.getDisplayName();

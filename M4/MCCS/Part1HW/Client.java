@@ -110,6 +110,15 @@ public class Client {
             case REVERSE:
                 sendReverse(arguments);
                 return true;
+            case FLIP:
+                sendFlip();
+                return true;
+            case PM:
+                sendPM(arguments);
+                return true;
+            case SHUFFLE:
+                sendShuffle(arguments);
+                return true;
             case DISCONNECT:
                 sendDisconnect();
                 return true;
@@ -130,6 +139,16 @@ public class Client {
     /** Request server-side text reversal. */
     private void sendReverse(String message) throws IOException {
         sendToServer(Constants.COMMAND_TRIGGER + ",reverse," + message);
+    }
+
+    private void sendFlip() throws IOException {
+        sendToServer(Constants.COMMAND_TRIGGER + ",flip");
+    }
+    private void sendPM(String message) throws IOException {
+        sendToServer(Constants.COMMAND_TRIGGER + ",pm," + message);
+    }
+    private void sendShuffle(String message) throws IOException {
+        sendToServer(Constants.COMMAND_TRIGGER + ",shuffle," + message);
     }
 
     /** Ask the server to close this connection while keeping keyboard input available. */

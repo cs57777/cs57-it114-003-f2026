@@ -74,6 +74,15 @@ public class ServerThread extends Thread {
                 case "reverse":
                     server.handleReverseText(this, parts.length > 2 ? parts[2] : "");
                     return;
+                case "flip":
+                    server.handleFlip(this);
+                    return;
+                case "pm":
+                    server.handlePM(this,parts.length > 2 ? parts[2] : "");
+                    return;
+                case "shuffle":
+                    server.handleShuffle(this, parts.length >2? parts[2] : "");
+                    return;
                 default:
                     break;
             }
