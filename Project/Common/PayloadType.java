@@ -13,16 +13,5 @@ public enum PayloadType {
     CLIENT_ID,
     SERVER_JOIN,
     SERVER_LEAVE,
-    SERVER_SYNC,
-    READY,
-    RESET,
-    PLAYER_READY_STATUS,
-    GAME_PHASE_SYNC,
-    POINTS,
-    ROUND_SYNC,
-    //cs57 12/14 payload types for player choices and elimination
-    PICK,
-    PICK_CONFIRM,
-    PICK_STATUS,
-    ELIMINATION_STATUS
+    SERVER_SYNC
 }
