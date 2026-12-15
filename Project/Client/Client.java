@@ -1,47 +1,26 @@
 package Project.Client;
-
-import Project.Common.*;
-
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.util.Scanner;
-
+import Project.Common.*;
 
 
 /** Terminal input stays on the main thread; one background thread receives messages. */
-public enum Client {
-
-    INSTANCE;
-
-    static {
-        LoggerUtil.LoggerConfig config = new LoggerUtil.LoggerConfig();
-        config.setFileSizeLimit(2048 * 1024);
-        config.setFileCount(1);
-        config.setLogLocation("client.log");
-        LoggerUtil.INSTANCE.setConfig(config);
-    }
+public class Client {
 
     private volatile Socket server;
-
     private ObjectOutputStream out;
-
     private boolean isRunning = true;
-
     private String clientName;
-
     private long clientId = Constants.DEFAULT_CLIENT_ID;
-
     private final java.util.concurrent.ConcurrentHashMap<Long, User> knownUsers = new java.util.concurrent.ConcurrentHashMap<>();
 
     private enum Command {
         CONNECT("/connect"), DISCONNECT("/disconnect"), QUIT("/quit"),
-        USERS("/users"), REVERSE("/reverse"), SET_NAME("/name"),
-        READY("/ready"), RESET("/reset"),
-        //changing guess to pick
-        PICK("/pick");
+        USERS("/users"), REVERSE("/reverse"), SET_NAME("/name");
 
         private final String trigger;
 
@@ -69,7 +48,7 @@ public enum Client {
     /** Open streams in header-safe order and start a background receiver. */
     private synchronized boolean connect(String host, int port) {
         if (isConnected()) {
-            LoggerUtil.INSTANCE.info("Already connected; use /disconnect first");
+            System.out.println("Already connected; use /disconnect first");
             return false;
         }
         Socket candidate = new Socket();
@@ -83,20 +62,20 @@ public enum Client {
             server = candidate;
             out = output;
             new Thread(() -> listenToServer(candidate, input)).start();
-            LoggerUtil.INSTANCE.info("Connection opened");
+            System.out.println("Connection opened");
             return true;
         } catch (IOException e) {
-            LoggerUtil.INSTANCE.info("Connection failed: " + e.getMessage());
+            System.out.println("Connection failed: " + e.getMessage());
             try {
                 candidate.close();
             } catch (IOException closeError) {
-                LoggerUtil.INSTANCE.info("Could not close failed connection: " + closeError.getMessage());
+                System.out.println("Could not close failed connection: " + closeError.getMessage());
             }
             return false;
         }
     }
 
-    /** Handle slash commands, including /users with the server-confirmed public score. */
+    /** Handle a recognized slash command and leave ordinary chat text to the caller. */
     private boolean processClientCommand(String text) throws IOException {
         String[] parts = text.strip().split("\\s+", 2);
         Command command = Command.fromText(parts[0]);
@@ -105,67 +84,48 @@ public enum Client {
         }
         String arguments = parts.length == 2 ? parts[1] : "";
         switch (command) {
+            //* cs57 12/14/26 Identity explaination processing the host and port for the input to the reach the server
             case CONNECT:
                 if (clientName == null || clientName.isBlank()) {
-                    LoggerUtil.INSTANCE.info("Set a name with /name <name> before connecting");
+                    System.out.println("Set a name with /name <name> before connecting");
                     return true;
                 }
                 String[] endpoint = arguments.split(":", -1);
                 if (endpoint.length != 2 || endpoint[0].isBlank()) {
-                    LoggerUtil.INSTANCE.info("Use /connect <host>:<port>");
+                    System.out.println("Use /connect <host>:<port>");
                     return true;
                 }
                 try {
                     int port = Integer.parseInt(endpoint[1]);
                     if (port < 1 || port > 65535) {
-                        LoggerUtil.INSTANCE.info("Port must be between 1 and 65535");
+                        System.out.println("Port must be between 1 and 65535");
                     } else {
                         if (connect(endpoint[0], port)) {
                             sendConnectionData();
                         }
                     }
                 } catch (NumberFormatException e) {
-                    LoggerUtil.INSTANCE.info("Port must be a whole number");
+                    System.out.println("Port must be a whole number");
                 }
                 return true;
+            //* cs57 12/14/26 Identity explaination   Setting clientName to the inputted name */
             case SET_NAME:
                 if (isConnected()) {
-                    LoggerUtil.INSTANCE.info("Disconnect before changing your name");
+                    System.out.println("Disconnect before changing your name");
                 } else if (arguments.isBlank()) {
-                    LoggerUtil.INSTANCE.info("Use /name <name>");
+                    System.out.println("Use /name <name>");
                 } else {
                     clientName = arguments;
-                    LoggerUtil.INSTANCE.info("Name set to " + arguments);
+                    System.out.println("Name set to " + arguments);
                 }
                 return true;
             case USERS:
-                StringBuilder builder = new StringBuilder("Known clients:\n");
-                //cs57 12/15 
-                knownUsers.values().forEach(user -> builder.append(
-                        user.getDisplayName() + (user.isReady() ? " [ready]" : " [not ready]")
-                                + (user.isSubmitted() ? " [chosen]" : " [not chosen]")
-                                + (user.isEliminated() ? " [eliminated]" : "")
-                                + " points: " + user.getPoints() + "\n"));
-                LoggerUtil.INSTANCE.info(builder.toString());
+                System.out.println("Known clients:");
+                knownUsers.values().forEach(user -> System.out.println(user.getDisplayName()));
                 return true;
             case REVERSE:
                 sendReverse(arguments);
                 return true;
-            case READY:
-                sendReady();
-                return true;
-            case RESET:
-                sendReset();
-                return true;
-            //change case guess to case pick
-            case PICK:
-                String choice = arguments.trim().toLowerCase();
-                if (choice.equals("r") || choice.equals("p") || choice.equals("s")) {
-                    sendPick(choice);
-                } 
-                else {LoggerUtil.INSTANCE.info("Use /pick <r|p|s>"); }
-                return true;
-
             case DISCONNECT:
                 sendDisconnect();
                 return true;
@@ -179,34 +139,13 @@ public enum Client {
     }
 
     /**
-     * Send this client's READY intent; only the server confirms readiness.
-     * Called by processClientCommand() for the matching slash command.
-     * @throws IOException if the request cannot be written to the server
-     */
-    private void sendReady() throws IOException {
-        sendAction(PayloadType.READY, null);
-    }
-
-    /**
-     * Send this client's RESET intent; GameServer checks participant eligibility.
-     * Called by processClientCommand() for the matching slash command.
-     * @throws IOException if the request cannot be written to the server
-     */
-    private void sendReset() throws IOException {
-        sendAction(PayloadType.RESET, null);
-    }
-
-    private void sendPick(String choice) throws IOException {
-        //replace sendguess with sendpick
-        sendAction(PayloadType.PICK, choice);
-    }
-
-    /**
      * Called during connection setup after both object streams are ready.
      * Bundles the chosen name as CLIENT_CONNECT so the server can register this client.
      *
      * @throws IOException if writing the connection request fails
      */
+
+    //* cs57 12/14/26 Identity explaination   sneds the name in the client_connect payload
     private void sendConnectionData() throws IOException {
         ConnectionPayload payload = new ConnectionPayload();
         payload.setPayloadType(PayloadType.CLIENT_CONNECT);
@@ -221,6 +160,7 @@ public enum Client {
      * @param message the text entered by the user
      * @throws IOException if writing to the server fails
      */
+    //* cs57 12/14/26 Message explaination    The client's message's text gets packaged and transmitted to the server as a MESSAGE request.
     private void sendMessage(String message) throws IOException {
         sendAction(PayloadType.MESSAGE, message);
     }
@@ -242,6 +182,7 @@ public enum Client {
      *
      * @throws IOException if writing the request fails
      */
+    //* cs57 12/14/26 Cleanup explaination      Starts client disconnection process, a disconnection request
     private void sendDisconnect() throws IOException {
         sendAction(PayloadType.DISCONNECT, null);
     }
@@ -271,7 +212,7 @@ public enum Client {
      */
     private synchronized void sendToServer(Payload payload) throws IOException {
         if (!isConnected()) {
-            LoggerUtil.INSTANCE.info("Not connected; use /connect <host>:<port>");
+            System.out.println("Not connected; use /connect <host>:<port>");
             return;
         }
         out.writeObject(payload);
@@ -291,12 +232,12 @@ public enum Client {
                         }
                     }
                 } catch (ClassCastException e) {
-                    LoggerUtil.INSTANCE.info("Ignoring an invalid server payload");
+                    System.out.println("Ignoring an invalid server payload");
                 }
             }
         } catch (IOException | ClassNotFoundException e) {
             if (!connection.isClosed()) {
-                LoggerUtil.INSTANCE.info("Connection ended: " + e.getMessage());
+                System.out.println("Connection ended: " + e.getMessage());
             }
         } finally {
             // A finished old receiver cannot clear a subsequently opened connection.
@@ -304,13 +245,17 @@ public enum Client {
         }
     }
 
-    /** Route each incoming payload to its matching process method. */
+    /**
+     * Called by the receive loop for a payload from the current server connection.
+     * Dispatches by type; the selected process method displays data or updates state.
+     *
+     * @param payload the server response or event to process
+     * @throws ClassCastException if the type and payload subclass disagree;
+     *         the receive loop catches and reports it
+     */
     private void processPayload(Payload payload) {
-        if (Constants.LOG_PAYLOADS) {
-            LoggerUtil.INSTANCE.info(payload);
-        }
         if (payload == null || payload.getPayloadType() == null) {
-            LoggerUtil.INSTANCE.info("Ignoring an invalid server payload");
+            System.out.println("Ignoring an invalid server payload");
             return;
         }
         switch (payload.getPayloadType()) {
@@ -329,69 +274,11 @@ public enum Client {
             case MESSAGE:
                 processMessage(payload);
                 break;
-            case REVERSE:
-                processReverse(payload);
-                break;
-            case GAME_PHASE_SYNC:
-                processGamePhase(payload);
-                break;
-            case PLAYER_READY_STATUS:
-                processPlayerReadyStatus((BoolPayload) payload);
-                break;
-            case PICK_CONFIRM:
-                processPickConfirmation(payload);
-                break;
-            case PICK_STATUS:
-                processPickStatus((BoolPayload) payload);
-                break;
-            // adding eliminitation case for rps
-            case ELIMINATION_STATUS:
-                processEliminationStatus((BoolPayload) payload);
-                break;
-            case POINTS:
-                processPoints((PointsPayload) payload);
-                break;
-            case ROUND_SYNC:
-                processRound((IntPayload) payload);
-                break;
             case DISCONNECT:
                 processDisconnect();
                 break;
             default:
                 break;
-        }
-    }
-
-    /**
-     * Display the authoritative phase received by processPayload().
-     * @param payload the public phase update
-     */
-    private void processGamePhase(Payload payload) {
-        LoggerUtil.INSTANCE.info("Game phase: " + payload.getMessage());
-    }
-
-    /**
-     * Apply the server's readiness update to the local User used by /users; sending /ready alone does not mark it ready.
-     * @param payload the participant ID and authoritative readiness value
-     */
-    private void processPlayerReadyStatus(BoolPayload payload) {
-        User user = knownUsers.get(payload.getClientId());
-        if (user != null) {
-            user.setReady(payload.getValue());
-            LoggerUtil.INSTANCE.info(user.getDisplayName()
-                    + (user.isReady() ? " ready" : " not ready"));
-        }
-    }
-
-    /**cs57 updating the score to reflect what the server knows
-     * @param payload the participant ID and authoritative total
-     */
-    private void processPoints(PointsPayload payload) {
-        User user = knownUsers.get(payload.getClientId());
-        if (user != null) {
-            user.setPoints(payload.getPoints());
-            LoggerUtil.INSTANCE.info(user.getDisplayName()
-                    + " points: " + user.getPoints());
         }
     }
 
@@ -414,11 +301,12 @@ public enum Client {
      *
      * @param confirmation the accepted name and assigned positive ID
      */
+
+    //* cs57 12/14/26 Identity explaination   Gets, stores, and updates the clientID in the client's local user registry.
     private void processClientId(ConnectionPayload confirmation) {
         clientId = confirmation.getClientId();
         knownUsers.put(clientId, new User(clientId, confirmation.getClientName()));
-        LoggerUtil.INSTANCE.info(TextFX.colorize(
-                "Connected as " + confirmation.getClientName() + "#" + clientId, TextFX.Color.GREEN));
+        System.out.println("Connected as " + confirmation.getClientName() + "#" + clientId);
     }
 
     /**
@@ -427,10 +315,11 @@ public enum Client {
      *
      * @param connection the identity of the user who joined
      */
+    //* cs57 12/14/26 Identity explaination    Identity being processed by the payload to be printed
     private void processServerJoin(ConnectionPayload connection) {
         User user = new User(connection.getClientId(), connection.getClientName());
         knownUsers.putIfAbsent(user.getClientId(), user);
-        LoggerUtil.INSTANCE.info(TextFX.colorize(user.getDisplayName() + " joined", TextFX.Color.GREEN));
+        System.out.println(user.getDisplayName() + " joined");
     }
 
     /**
@@ -442,30 +331,19 @@ public enum Client {
     private void processServerLeave(Payload payload) {
         User user = knownUsers.remove(payload.getClientId());
         if (user != null) {
-            LoggerUtil.INSTANCE.info(TextFX.colorize(user.getDisplayName() + " left", TextFX.Color.YELLOW));
+            System.out.println(user.getDisplayName() + " left");
         }
-    }
-
-    /**
-     * Called by processPayload() to display a REVERSE response in cyan.
-     * @param payload the completed reverse-command result
-     */
-    private void processReverse(Payload payload) {
-        LoggerUtil.INSTANCE.info(TextFX.colorize(payload.getMessage(), TextFX.Color.CYAN));
     }
 
     /**
      * Called by processPayload() for MESSAGE responses.
-     * Displays ordinary chat or a server-authored notice; reverse results have their own handler.
+     * Displays the text already prepared by the server, including reversal results.
      *
      * @param payload the server message containing display text
      */
+    //* cs57 12/14/26 Message explaination     The message is displayed
     private void processMessage(Payload payload) {
-        String message = payload.getMessage();
-        if (payload.getClientId() == Constants.DEFAULT_CLIENT_ID) {
-            message = TextFX.colorize(message, TextFX.Color.CYAN);
-        }
-        LoggerUtil.INSTANCE.info(message);
+        System.out.println(payload.getMessage());
     }
 
     /**
@@ -477,6 +355,7 @@ public enum Client {
     }
 
     /** Close this socket and clear shared fields only if it is still current. */
+    //* cs57 12/14/26 Cleanup explaination        The real clean up. If there is a server connection, the server is set to null, the connection is closed, all known users are cleared out and the clientID is set to default
     private synchronized void closeServerConnection(Socket connection) {
         if (connection == null) {
             return;
@@ -484,14 +363,14 @@ public enum Client {
         try {
             connection.close();
         } catch (IOException e) {
-            LoggerUtil.INSTANCE.info("Could not close connection: " + e.getMessage());
+            System.out.println("Could not close connection: " + e.getMessage());
         }
         if (server == connection) {
             server = null;
             out = null;
             clientId = Constants.DEFAULT_CLIENT_ID;
             knownUsers.clear();
-            LoggerUtil.INSTANCE.info(TextFX.colorize("Disconnected", TextFX.Color.YELLOW));
+            System.out.println("Disconnected");
         }
     }
 
@@ -505,7 +384,7 @@ public enum Client {
                         sendMessage(text);
                     }
                 } catch (IOException e) {
-                    LoggerUtil.INSTANCE.info("Send failed: " + e.getMessage());
+                    System.out.println("Send failed: " + e.getMessage());
                     closeServerConnection(server);
                 }
             }
@@ -516,45 +395,6 @@ public enum Client {
 
     /** Start the course's terminal client. */
     public static void main(String[] args) {
-        Client.INSTANCE.start();
-    }
-
-
-    /**cs57 12/15
-     * Display the player's private choice 
-     * @param payload the value returned on this owner's connection
-     */
-    private void processPickConfirmation(Payload payload) {
-        LoggerUtil.INSTANCE.info("Your choice: " + payload.getMessage());
-    }
-
-    /**cs57 12/15 updates clients if player has made a choice without revealing the choice
-     * @param payload the participant ID and submitted or timed-out flag
-     */
-    private void processPickStatus(BoolPayload payload) {
-        User user = knownUsers.get(payload.getClientId());
-        if (user != null) {
-            user.setSubmitted(payload.getValue());
-            LoggerUtil.INSTANCE.info(user.getDisplayName()
-                    + (user.isSubmitted() ? " has chosen!" : " hasn't chosen yet..."));
-        }
-    }
-
-    //cs57 updates player's elimination status
-    private void processEliminationStatus(BoolPayload payload) {
-        User user = knownUsers.get(payload.getClientId());
-
-        if (user !=null) {
-            user.setEliminated(payload.getValue());
-            LoggerUtil.INSTANCE.info(user.getDisplayName() + (user.isEliminated() ? " is eliminated." : " is not eliminated."));
-        }
-    }
-
-    /**
-     * Display the server's public round number.
-     * @param payload the authoritative current round
-     */
-    private void processRound(IntPayload payload) {
-        LoggerUtil.INSTANCE.info("Round " + payload.getValue());
+        new Client().start();
     }
 }

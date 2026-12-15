@@ -1,7 +1,5 @@
 package Project.Server;
-
 import Project.Common.*;
-
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
@@ -12,28 +10,19 @@ import java.util.Objects;
 
 /** Owns one socket, its object streams, read loop, and resource cleanup. */
 public class ServerThread extends Thread {
-
     private final Socket client;
-
     private volatile User user = new User(Constants.DEFAULT_CLIENT_ID, null);
-
     private final java.util.Timer nameTimer = new java.util.Timer(true);
-
+    private final Server server;
     private final java.util.function.Consumer<ServerThread> onInitializationComplete;
-
     private volatile ObjectOutputStream out;
-
     private volatile boolean isRunning;
 
-    /**
-     * Called by Server when accepting a connection; retain its socket and setup callback.
-     * @param client the accepted client socket
-     * @param onInitializationComplete callback after streams open and a valid name is received
-     *        Server assigns the ID and registers the connection when invoked
-     */
-    protected ServerThread(Socket client,
+    /** Keep the accepted socket and the server callback for this one client. */
+    protected ServerThread(Socket client, Server server,
             java.util.function.Consumer<ServerThread> onInitializationComplete) {
         this.client = Objects.requireNonNull(client, "Client socket is required");
+        this.server = Objects.requireNonNull(server, "Server is required");
         this.onInitializationComplete = Objects.requireNonNull(onInitializationComplete, "Callback is required");
     }
 
@@ -142,7 +131,7 @@ public class ServerThread extends Thread {
 
     /** Write a diagnostic labeled with this client's identity. */
     private void info(String message) {
-        LoggerUtil.INSTANCE.info(getDisplayName() + ": " + message);
+        System.out.println(getDisplayName() + ": " + message);
     }
 
     /** Notify the server that the streams are ready for communication. */
@@ -156,14 +145,19 @@ public class ServerThread extends Thread {
      * registry and other clients can be updated.
      */
     private void onDisconnected() {
-        Server.INSTANCE.onServerThreadDisconnected(this);
+        server.onServerThreadDisconnected(this);
     }
 
-    /** Route typed client input to its matching process method. */
+    /**
+     * Called by this connection's receive loop after reading a Payload.
+     * Routes the request to one process method; that method passes ordinary data
+     * to Server.handle*() when the client requests an application action.
+     *
+     * @param payload the request received from this handler's client
+     * @throws ClassCastException if a type requires a different payload subclass;
+     *         the receive loop catches and reports it
+     */
     private void processPayload(Payload payload) {
-        if (Constants.LOG_PAYLOADS) {
-            LoggerUtil.INSTANCE.info(payload);
-        }
         if (payload == null || payload.getPayloadType() == null) {
             info("Ignoring an invalid payload");
             return;
@@ -184,16 +178,6 @@ public class ServerThread extends Thread {
             case DISCONNECT:
                 processDisconnect();
                 break;
-            case READY:
-                processReady();
-                break;
-            case RESET:
-                processReset();
-                break;
-            case PICK:
-                // change to case PICK to route the player's rock, paper, or sciscors choice
-                processPick(payload);
-                break;
             default:
                 info("Unsupported client message: " + payload.getPayloadType());
                 break;
@@ -206,9 +190,10 @@ public class ServerThread extends Thread {
      *
      * @param payload the client's chat request
      */
+    //* cs57 12/14/26 Message explaination    The message is processed and forwarded to the server
     private void processMessage(Payload payload) {
         if (isRegistered() && payload.getMessage() != null) {
-            Server.INSTANCE.handleMessage(this, payload.getMessage());
+            server.handleMessage(this, payload.getMessage());
         }
     }
 
@@ -222,29 +207,7 @@ public class ServerThread extends Thread {
         if (!isRegistered()) {
             return;
         }
-        Server.INSTANCE.handleReverseText(this, payload.getMessage() == null ? "" : payload.getMessage());
-    }
-
-    /** Interpret this connection's READY payload and pass its intent to Server.handleReady() after registration. */
-    private void processReady() {
-        if (isRegistered()) {
-            Server.INSTANCE.handleReady(this);
-        }
-    }
-
-    /** Interpret this connection's RESET payload and pass its intent to Server.handleReset() after registration. */
-    private void processReset() {
-        if (isRegistered()) {
-            Server.INSTANCE.handleReset(this);
-        }
-    }
-
-  
-    //change processguess to processpick, passing the player's choice to the server
-    private void processPick(Payload payload) {
-        if (isRegistered()) {
-            Server.INSTANCE.handlePick(this, payload.getMessage());
-        }
+        server.handleReverseText(this, payload.getMessage() == null ? "" : payload.getMessage());
     }
 
     /**
@@ -256,7 +219,7 @@ public class ServerThread extends Thread {
         if (!isRegistered()) {
             return;
         }
-        Server.INSTANCE.handleGetUserList(this);
+        server.handleGetUserList(this);
     }
 
     /**
@@ -264,8 +227,9 @@ public class ServerThread extends Thread {
      * Forwards the client's intent to Server.handleDisconnect(); an unexpected
      * connection close uses the onDisconnected() lifecycle callback instead.
      */
+    //* cs57 12/14/26 Cleanup explaination      Forwarding to server to handle the disconnect
     private void processDisconnect() {
-        Server.INSTANCE.handleDisconnect(this);
+        server.handleDisconnect(this);
     }
 
     /**
@@ -287,61 +251,6 @@ public class ServerThread extends Thread {
         user = new User(getClientId(), proposed.trim());
         nameTimer.cancel();
         onInitialized();
-    }
-
-    /**
-     * Bundle GameServer's public phase for this recipient.
-     * @param phase the authoritative session phase
-     * @return true after a local write, not client acknowledgment
-     */
-    protected boolean sendGamePhase(Phase phase) {
-        Payload payload = new Payload();
-        payload.setPayloadType(PayloadType.GAME_PHASE_SYNC);
-        payload.setMessage(phase.name());
-        return sendToClient(payload);
-    }
-
-    /**
-     * Bundle one participant's public readiness for this recipient.
-     * @param clientId the participant whose status changed
-     * @param ready whether that participant is ready
-     * @return true after a local write, not client acknowledgment
-     */
-    protected boolean sendReadyStatus(long clientId, boolean ready) {
-        BoolPayload payload = new BoolPayload();
-        payload.setPayloadType(PayloadType.PLAYER_READY_STATUS);
-        payload.setClientId(clientId);
-        payload.setValue(ready);
-        return sendToClient(payload);
-    }
-
-    /**
-     * Bundle GameServer-owned public points for this recipient.
-     * @param clientId the scored participant
-     * @param points the authoritative total
-     * @return true after a local write, not client acknowledgment
-     */
-    //update points to send total score
-    protected boolean sendPoints(long clientId, int points) {
-        PointsPayload payload = new PointsPayload();
-        payload.setPayloadType(PayloadType.POINTS);
-        payload.setClientId(clientId);
-        payload.setPoints(points);
-        return sendToClient(payload);
-    }
-
-    /**
-     * Called by Server to bundle a reverse-command result for this recipient.
-     * @param clientId the user who requested the reverse operation
-     * @param message the completed display text
-     * @return true after a local write, not a client acknowledgment
-     */
-    protected boolean sendReverse(long clientId, String message) {
-        Payload payload = new Payload();
-        payload.setPayloadType(PayloadType.REVERSE);
-        payload.setClientId(clientId);
-        payload.setMessage(message);
-        return sendToClient(payload);
     }
 
     /**
@@ -412,6 +321,7 @@ public class ServerThread extends Thread {
     }
 
     /** Close the classic socket to release blocked platform-thread I/O. */
+    //* cs57 12/14/26 Cleanup explaination      The client is closed, the handler stops and the socket closes
     protected void disconnect() {
         isRunning = false;
         try {
@@ -443,6 +353,7 @@ public class ServerThread extends Thread {
                     }, Constants.SETUP_TIMEOUT_MS);
                     while (isRunning) {
                         try {
+                            // cs57 12/14/26 Connection explaination. Here it is processing each one individually, throwing exceptions if it can not.
                             processPayload((Payload) input.readObject());
                         } catch (ClassCastException e) {
                             info("Ignoring an invalid payload");
@@ -464,44 +375,5 @@ public class ServerThread extends Thread {
             // Notify the server after this handler closes its connection.
             onDisconnected();
         }
-    }
-
-
-    //cs57 change guess to pick to announce wether the player chose or not
-    protected boolean sendPickStatus(long clientId, boolean picked) {
-        BoolPayload payload = new BoolPayload();
-        payload.setPayloadType(PayloadType.PICK_STATUS);
-        payload.setClientId(clientId);
-        payload.setValue(picked);
-        return sendToClient(payload);
-    }
-
-    //cs57 sendpickconfirmation to confirm the player's choice is being submitted
-    protected boolean sendPickConfirmation(String choice) {
-        Payload payload = new Payload();
-        payload.setPayloadType(PayloadType.PICK_CONFIRM);
-        payload.setMessage(choice);
-        return sendToClient(payload);
-    }
-
-    //cs57 sendelimination to comminucate elimination of player
-    protected boolean sendEliminationStatus(long clientId, boolean eliminated) {
-        BoolPayload payload = new BoolPayload();
-        payload.setPayloadType(PayloadType.ELIMINATION_STATUS);
-        payload.setClientId(clientId);
-        payload.setValue(eliminated);
-        return sendToClient(payload);
-    }
-
-    /**
-     * Bundle the authoritative public round number for this recipient.
-     * @param round the current round
-     * @return true after a local write, not client acknowledgment
-     */
-    protected boolean sendRound(int round) {
-        IntPayload payload = new IntPayload();
-        payload.setPayloadType(PayloadType.ROUND_SYNC);
-        payload.setValue(round);
-        return sendToClient(payload);
     }
 }

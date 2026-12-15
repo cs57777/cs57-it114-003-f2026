@@ -1,7 +1,5 @@
 package Project.Server;
-
 import Project.Common.*;
-
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -11,48 +9,33 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 /** Accepts connections and selects the recipients of each message. */
-public enum Server {
+public class Server {
 
-    INSTANCE;
-
-    static {
-        LoggerUtil.LoggerConfig config = new LoggerUtil.LoggerConfig();
-        config.setFileSizeLimit(2048 * 1024);
-        config.setFileCount(1);
-        config.setLogLocation("server.log");
-        LoggerUtil.INSTANCE.setConfig(config);
-    }
-
+    /** cs57 12/14/26   Connection explaination. The HashMap for keeping track of connections, tracks clients by their unique IDs and lets multiple threads securely access registry. */
     private final ConcurrentHashMap<Long, ServerThread> connectedClients = new ConcurrentHashMap<>();
-
     private final List<ServerThread> disconnectedBuffer = new ArrayList<>();
-
     private volatile boolean isRunning = true;
-
     private volatile ServerSocket listener;
-
     private long nextClientId = 1;
 
-    // The Server monitor owns connection callbacks and all game transitions.
-    private final GameServer gameServer = new GameServer();
-
     /** Register resource cleanup for JVM shutdown. */
-    private Server() {
+    public Server() {
         Runtime.getRuntime().addShutdownHook(new Thread(this::shutdown));
     }
 
     /** Accept connections and give each socket its own handler thread. */
+    /** cs57 12/14/26  Accept explaination. Server waits for new connections, creating a separate handler thread for each new client */
     private void start(int port) {
         try (ServerSocket serverSocket = new ServerSocket(port)) {
             listener = serverSocket;
-            LoggerUtil.INSTANCE.info("Server listening on " + port);
+            System.out.println("Server listening on " + port);
             while (isRunning) {
                 Socket client = serverSocket.accept();
-                new ServerThread(client, this::onServerThreadInitialized).start();
+                new ServerThread(client, this, this::onServerThreadInitialized).start();
             }
         } catch (IOException e) {
             if (isRunning) {
-                LoggerUtil.INSTANCE.info("Server error: " + e.getMessage());
+                System.out.println("Server error: " + e.getMessage());
             }
         } finally {
             shutdown();
@@ -60,6 +43,7 @@ public enum Server {
     }
 
     /** Stop acceptance and close current connections without holding the registry lock. */
+    //* cs57 12/14/26 Cleanup explaination  Closes the client connection 
     private void shutdown() {
         isRunning = false;
         try {
@@ -67,7 +51,7 @@ public enum Server {
                 listener.close();
             }
         } catch (IOException e) {
-            LoggerUtil.INSTANCE.info("Could not close listener: " + e.getMessage());
+            System.out.println("Could not close listener: " + e.getMessage());
         }
         // Socket close does not wait for a handler's callback or hold the registry lock.
         for (ServerThread client : connectedClients.values()) {
@@ -78,8 +62,7 @@ public enum Server {
     /**
      * Receives ServerThread's initialization callback after its streams open and
      * processClientConnect() accepts a name. Assigns and confirms a positive ID
-     * before adding this connection to the active clients. Sends the current game
-     * state before processing queued departures.
+     * before adding this connection to the active clients.
      *
      * @param client the initialized connection joining the server
      */
@@ -96,14 +79,6 @@ public enum Server {
             return;
         }
         connectedClients.put(client.getClientId(), client);
-        try {
-            gameServer.syncTo(client.getClientId());
-        } finally {
-            processDisconnectedBuffer();
-        }
-        if (connectedClients.get(client.getClientId()) != client || !client.isRunning()) {
-            return;
-        }
         sendServerJoin(client);
     }
 
@@ -125,6 +100,7 @@ public enum Server {
         }
         return true;
     }
+
 
     /**
      * Called by onServerThreadInitialized() after the newcomer is registered.
@@ -155,6 +131,7 @@ public enum Server {
     }
 
     /** Close this connection and queue one leave event on its first removal. */
+    //* cs57 12/14/26 Cleanup explaination      The connection is closed and registry ID is removed
     private void removeClient(ServerThread client) {
         client.disconnect();
         if (connectedClients.remove(client.getClientId(), client)) {
@@ -183,39 +160,6 @@ public enum Server {
         processDisconnectedBuffer();
     }
 
-    /** Forward a registered client's READY request to GameServer under the shared monitor. */
-    protected synchronized void handleReady(ServerThread sender) {
-        if (connectedClients.get(sender.getClientId()) == sender) {
-            try {
-                gameServer.handleReady(sender.getUser());
-            } finally {
-                processDisconnectedBuffer();
-            }
-        }
-    }
-
-    /** Forward a registered client's RESET request; GameServer decides eligibility. */
-    protected synchronized void handleReset(ServerThread sender) {
-        if (connectedClients.get(sender.getClientId()) == sender) {
-            try {
-                gameServer.handleReset(sender.getUser());
-            } finally {
-                processDisconnectedBuffer();
-            }
-        }
-    }
-
-    //cs57 forwarding the player's choice to GameServer for validation
-    protected synchronized void handlePick(ServerThread sender, String choice) {
-        if (connectedClients.get(sender.getClientId()) == sender) {
-            try {
-                gameServer.handlePick(sender.getUser(), choice);
-            } finally {
-                processDisconnectedBuffer();
-            }
-        }
-    }
-
     /**
      * Handles a /users request from ServerThread.processGetUserList().
      * Reuses the initial-sync path to send a current snapshot only to the requester.
@@ -237,6 +181,7 @@ public enum Server {
      * @param sender the connection that requested the action
      * @param text the chat text supplied by that client
      */
+    //* cs57 12/14/26 Message explaination      The message is properly formatted and broadcasted to connected clients
     protected synchronized void handleMessage(ServerThread sender, String text) {
         String message = sender.getDisplayName() + ": " + text;
         sendBroadcast(sender.getClientId(), message);
@@ -252,7 +197,7 @@ public enum Server {
      */
     protected synchronized void handleReverseText(ServerThread sender, String text) {
         String message = sender.getDisplayName() + ": " + new StringBuilder(text).reverse();
-        sendOrDisconnect(recipient -> recipient.sendReverse(sender.getClientId(), message));
+        sendBroadcast(sender.getClientId(), message);
     }
 
     /**
@@ -266,24 +211,13 @@ public enum Server {
         sendOrDisconnect(recipient -> recipient.sendMessage(clientId, message));
     }
 
-    /** Send to current recipients and queue departures when a local write fails. */
+    /** Try each current recipient and queue failed connections for removal. */
     private void sendPass(Function<ServerThread, Boolean> sendAction) {
         for (ServerThread client : List.copyOf(connectedClients.values())) {
             if (!sendAction.apply(client)) {
                 removeClient(client);
             }
         }
-    }
-
-    /**
-     * Called by GameServer under the Server lock to send an update to all clients.
-     * Each recipient's ServerThread builds and sends its payload from the given values.
-     * Failed connections enter the existing buffer, drained after the full game event.
-     *
-     * @param sendAction the ServerThread send method to invoke for each recipient
-     */
-    void sendGameAction(Function<ServerThread, Boolean> sendAction) {
-        sendPass(sendAction);
     }
 
     /** Complete a send pass before processing its disconnect notices. */
@@ -293,30 +227,14 @@ public enum Server {
     }
 
     /**
-     * Run a ServerThread send for one current connection; ignore a departed ID.
-     * A failed write removes the connection and queues its departure. The caller
-     * drains departures after the complete game event.
-     *
-     * @param recipientId the connection selected by GameServer
-     * @param sendAction the endpoint send method with ordinary values
+     * Finishes cleanup after a send pass or a connection-close callback.
+     * Drains queued departures, including any further failures found while sending
+     * leave notices, instead of starting a recursive cleanup call.
      */
-    void sendTo(long recipientId, Function<ServerThread, Boolean> sendAction) {
-        ServerThread recipient = connectedClients.get(recipientId);
-        if (recipient != null && !sendAction.apply(recipient)) {
-            removeClient(recipient);
-        }
-    }
-
-    /**
-     * Finish queued departures after a client action, timer event, or connection callback.
-     * GameServer updates participant state here, after the event's sends finish.
-     * Its sends can queue further departures for this same loop.
-     */
-    void processDisconnectedBuffer() {
+    private void processDisconnectedBuffer() {
         while (!disconnectedBuffer.isEmpty()) {
             ServerThread departed = disconnectedBuffer.remove(0);
-            gameServer.onClientLeft(departed.getUser());
-            LoggerUtil.INSTANCE.info("Removed " + departed.getDisplayName());
+            System.out.println("Removed " + departed.getDisplayName());
             sendLeaveNotice(departed);
         }
     }
@@ -340,14 +258,13 @@ public enum Server {
                 port = Integer.parseInt(args[0]);
             }
             if (port < 1 || port > 65535) {
-                LoggerUtil.INSTANCE.info("Port must be between 1 and 65535");
+                System.out.println("Port must be between 1 and 65535");
                 return;
             }
         } catch (NumberFormatException e) {
-            LoggerUtil.INSTANCE.info("Port must be a whole number");
+            System.out.println("Port must be a whole number");
             return;
         }
-        Server.INSTANCE.start(port);
+        new Server().start(port);
     }
-
 }
